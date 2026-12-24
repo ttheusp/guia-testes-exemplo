@@ -168,7 +168,7 @@ Códigos como `FUN-09`, nos comentários do código, são regras do guia de test
 
 ## O que é simplificado
 
-O foco são os testes, então o código de produção deixa de fora cuidados que um serviço real precisa ter. **Não copie estes pontos:**
+As simplificações abaixo são **propositais**: o foco do projeto são os testes, e o código de produção ficou pequeno para não desviar a atenção deles. Um serviço real precisa tratar estes pontos, então **não os copie:**
 
 - **Pagamento sem conferir o status:** um evento novo muda para `PAGO` até um pedido já cancelado.
 - **Evento registrado antes do processamento:** se o pagamento falhar depois do registro no Redis, a nova tentativa é ignorada, e o pagamento se perde.
