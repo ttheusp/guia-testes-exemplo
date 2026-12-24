@@ -134,7 +134,21 @@ No Windows, use `.\gradlew.bat`. A primeira execução demora mais, porque baixa
 | Pagar pedido | | `PagamentoListenerIT`, `EventoProcessadoRepositoryIT` | `PagarPedidoFT` |
 | Cancelar expirados | `PedidoSchedulerTest` | `PedidoRepositoryCustomImplIT` | |
 
-**Por onde começar a ler:** `CriarPedidoFT` mostra o fluxo inteiro. Depois, `PedidoServiceImplTest` mostra as regras, e `PedidoControllerIT`, o contrato da API.
+### Exemplos para abrir direto
+
+| Quero ver um teste | Exemplo | O que observar |
+|---|---|---|
+| **Unitário** | [`PedidoServiceImplTest`](src/teste-unitario/java/io/exemplo/pedido/service/impl/PedidoServiceImplTest.java) | Regra de negócio com mocks e relógio fixo |
+| **Integrado: contrato da API** | [`PedidoControllerIT`](src/teste-integrado/java/io/exemplo/pedido/controller/PedidoControllerIT.java) | JSON literal da requisição e da resposta, e os erros 400, 404 e 422 |
+| **Integrado: MongoDB** | [`PedidoRepositoryCustomImplIT`](src/teste-integrado/java/io/exemplo/pedido/repository/PedidoRepositoryCustomImplIT.java) | Consulta e atualização em um MongoDB de verdade |
+| **Integrado: Redis** | [`EventoProcessadoRepositoryIT`](src/teste-integrado/java/io/exemplo/pedido/repository/EventoProcessadoRepositoryIT.java) | Evento repetido e prazo de expiração da chave |
+| **Integrado: WireMock** | [`EstoqueClientImplIT`](src/teste-integrado/java/io/exemplo/pedido/client/impl/EstoqueClientImplIT.java) | Estoque com sucesso, 404, erro 500 e lentidão |
+| **Integrado: Kafka** | [`PagamentoListenerIT`](src/teste-integrado/java/io/exemplo/pedido/kafka/impl/PagamentoListenerIT.java) | Consumo do evento e proteção contra repetição |
+| **Funcional** | [`CriarPedidoFT`](src/teste-funcional/java/io/exemplo/pedido/pedido/CriarPedidoFT.java) | Fluxo inteiro: resposta, banco e evento |
+| **Com arquivo JSON: requisição** | [`PagarPedidoFT`](src/teste-funcional/java/io/exemplo/pedido/pedido/PagarPedidoFT.java) | Usa [`criar-pedido.json`](src/teste-fixtures/resources/json/requisicoes/criar-pedido.json) e troca só o SKU |
+| **Com arquivo JSON: contrato de evento** | [`PedidoProducerImplIT`](src/teste-integrado/java/io/exemplo/pedido/kafka/impl/PedidoProducerImplIT.java) | Compara o evento publicado com [`pedido-criado.json`](src/teste-fixtures/resources/json/eventos/pedido-criado.json) |
+
+**Por onde começar:** abra o funcional, que mostra o fluxo inteiro. Depois, o unitário, com as regras, e o de contrato da API.
 
 O agendamento fica desligado nos testes integrados e funcionais, para não mudar pedidos no meio de outro teste.
 
