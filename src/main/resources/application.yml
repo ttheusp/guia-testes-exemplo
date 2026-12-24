@@ -1,0 +1,8 @@
+spring:
+  application.name: pedido
+  data.mongodb.auto-index-creation: true
+  kafka:
+    consumer.group-id: pedido
+clients.estoque:
+  url: http://localhost:9999
+  timeout: 500ms

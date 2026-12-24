@@ -1,0 +1,8 @@
+{
+  "id": "123",
+  "clienteId": "cliente-1",
+  "status": "PAGO",
+  "itens": [
+    {"sku": "SKU-1", "quantidade": 2}
+  ]
+}

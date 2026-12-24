@@ -1,0 +1,12 @@
+de.flapdoodle.mongodb.embedded:
+  version: "7.0.14"     # versão completa, a mesma de produção
+
+spring:
+  data.mongodb:
+    port: 0             # porta livre: evita conflito entre contextos
+  kafka.consumer:
+    auto-offset-reset: earliest
+
+schedulers.enabled: false
+
+logging.level.de.flapdoodle: warn

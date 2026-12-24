@@ -1,0 +1,141 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'java-test-fixtures'
+    id 'org.springframework.boot' version '3.5.7'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'io.exemplo'
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+repositories { mavenCentral() }
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.kafka:spring-kafka'
+    implementation 'org.mapstruct:mapstruct:1.6.3'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+}
+
+// region guia
+// Versão do JUnit definida pelo BOM do Spring Boot
+def versaoJUnit = dependencyManagement.importedProperties['junit-jupiter.version']
+
+sourceSets {
+    // Builders e fixtures: a pasta segue o padrão teste-*. No Gradle, o nome continua testFixtures
+    testFixtures {
+        java.srcDirs = ['src/teste-fixtures/java']
+        resources.srcDirs = ['src/teste-fixtures/resources']
+    }
+    // Ferramentas das suítes integrada e funcional: infra, Kafka, stubs e utilitários. Não enxerga main
+    testeFerramentas {
+        java.srcDirs = ['src/teste-ferramentas/java']
+        resources.srcDirs = ['src/teste-ferramentas/resources']
+    }
+}
+
+// As suítes e as fixtures não herdam as dependências de main
+configurations {
+    testFixturesImplementation.extendsFrom implementation
+    testeFerramentasImplementation.extendsFrom implementation
+}
+
+dependencies {
+    testFixturesApi 'org.assertj:assertj-core'
+
+    testeFerramentasImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testeFerramentasImplementation 'org.springframework.kafka:spring-kafka-test'
+    testeFerramentasImplementation 'de.flapdoodle.embed:de.flapdoodle.embed.mongo.spring3x:4.21.0'
+    testeFerramentasImplementation 'com.github.codemonstur:embedded-redis:1.4.3'
+    testeFerramentasImplementation 'org.wiremock:wiremock-standalone:3.13.1'
+    testeFerramentasImplementation 'org.awaitility:awaitility'
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter(versaoJUnit)
+            sources {
+                // src/test fica na lista até o último teste antigo ser movido.
+                // Sem ele, os testes antigos param de rodar e o build continua verde.
+                java { srcDirs = ['src/teste-unitario/java', 'src/test/java'] }
+                resources { srcDirs = ['src/teste-unitario/resources', 'src/test/resources'] }
+            }
+            dependencies {
+                implementation 'org.mockito:mockito-junit-jupiter'
+                implementation 'org.assertj:assertj-core'
+            }
+        }
+
+        testeIntegrado(JvmTestSuite) {
+            useJUnitJupiter(versaoJUnit)
+            sources {
+                java { srcDirs = ['src/teste-integrado/java'] }
+                resources { srcDirs = ['src/teste-integrado/resources'] }
+            }
+            dependencies {
+                implementation project()
+                implementation testFixtures(project())
+            }
+            targets.all { testTask.configure { shouldRunAfter(test) } }
+        }
+
+        testeFuncional(JvmTestSuite) {
+            useJUnitJupiter(versaoJUnit)
+            sources {
+                java { srcDirs = ['src/teste-funcional/java'] }
+                resources { srcDirs = ['src/teste-funcional/resources'] }
+            }
+            dependencies {
+                runtimeOnly project()   // FUN-09: importar classe de produção não compila
+                implementation 'io.rest-assured:rest-assured'
+            }
+            targets.all { testTask.configure { shouldRunAfter(testeIntegrado) } }
+        }
+    }
+}
+
+configurations {
+    testeIntegradoImplementation.extendsFrom testeFerramentasImplementation
+    testeFuncionalImplementation.extendsFrom testeFerramentasImplementation
+    mockitoAgent
+}
+
+dependencies {
+    testeIntegradoImplementation sourceSets.testeFerramentas.output
+    testeFuncionalImplementation sourceSets.testeFerramentas.output
+    testeFuncionalRuntimeOnly files(sourceSets.testFixtures.output.resourcesDir) { builtBy 'processTestFixturesResources' }   // só os JSONs, sem as classes
+
+    // Lombok também nos testes
+    ['testFixtures', 'testeFerramentas', 'test', 'testeIntegrado', 'testeFuncional'].each {
+        add("${it}CompileOnly", 'org.projectlombok:lombok')
+        add("${it}AnnotationProcessor", 'org.projectlombok:lombok')
+    }
+
+    // Mockito como agente Java (EST-06)
+    mockitoAgent('org.mockito:mockito-core') { transitive = false }
+}
+
+tasks.withType(Test).configureEach {
+    // Resolvido só na execução: assim, tarefas que não testam não baixam o agente
+    jvmArgumentProviders.add({ ["-javaagent:${configurations.mockitoAgent.asPath}".toString()] } as CommandLineArgumentProvider)
+}
+
+tasks.named('check') {
+    dependsOn testing.suites.testeIntegrado, testing.suites.testeFuncional
+}
+// endregion
+
+// region jacoco
+jacocoTestReport {
+    mustRunAfter tasks.withType(Test)
+    executionData.setFrom(fileTree(layout.buildDirectory) { include 'jacoco/*.exec' })
+    reports { xml.required = true }
+}
+// endregion
