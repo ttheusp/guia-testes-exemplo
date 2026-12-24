@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.exemplo.pedido.exception.EstoqueInsuficienteException;
 import io.exemplo.pedido.exception.NotFoundException;
 import io.exemplo.pedido.ferramentas.json.ArquivoJson;
 import io.exemplo.pedido.model.dto.PedidoResponse;
@@ -76,5 +77,19 @@ class PedidoControllerIT {
         // quando / então
         mvc.perform(get("/pedidos/{id}", "123"))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deveRetornar422_quandoEstoqueInsuficiente() throws Exception {
+        // dado
+        var itens = List.of(umItemRequest().sku("SKU-1").quantidade(2).build());
+        var request = umPedidoRequest().clienteId("cliente-1").itens(itens).build();
+        given(service.criar(request)).willThrow(new EstoqueInsuficienteException("SKU-1"));
+
+        // quando / então
+        mvc.perform(post("/pedidos").contentType(MediaType.APPLICATION_JSON).content("""
+                {"clienteId": "cliente-1", "itens": [{"sku": "SKU-1", "quantidade": 2}]}
+                """))
+            .andExpect(status().isUnprocessableEntity());
     }
 }
